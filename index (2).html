@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سوق الحارة</title>
+<meta name="claude:search" content="سوق الحارة لعبة لوحية جماعية لتجارة العقارات. ينشئ اللاعب غرفة أو يدخلها برمز ويرمي النرد ويشتري ويبني. خلفية زرقاء غامقة.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#0b1d4d;color:#eef2ff;font:15px/1.6 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:8px}h1{color:#ffd166;margin:8px 0;text-align:center}
+button,input,select{font:inherit;border-radius:8px;border:1px solid #5670c4;padding:8px 12px;background:#183076;color:#fff;margin:3px}
+button{cursor:pointer}.go{background:#ffd166;color:#0b1d4d;font-weight:700}
+#bd{direction:ltr;display:grid;grid-template:repeat(11,1fr)/repeat(11,1fr);aspect-ratio:1;gap:1px;background:#4b64b5}
+.c{color:#10204a;background:#fdf6dc;overflow:hidden;font-size:7px;line-height:1.2;text-align:center;direction:rtl;border-top:4px solid transparent;position:relative;min-width:0;min-height:0}
+.c b{position:absolute;bottom:0;left:0;right:0;font-size:9px;white-space:nowrap}
+#mid{grid-area:2/2/11/11;background:#0f2358;direction:rtl;text-align:center;padding:6px;overflow:auto;font-size:12px}
+#die{font-size:46px;line-height:1.1}.row{border-bottom:1px solid #2c448f;padding:4px 0}
+.sh{animation:sh .14s linear infinite}@keyframes sh{25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}.card{background:#fdf6dc;color:#10204a;border-radius:6px;padding:4px;margin:4px;font-weight:700}
+</style></head><body><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),app=$('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const COL=['#a0673c','#6fd3f5','#e85aa8','#ff9f43','#ef5350','#ffe14d','#43c277','#7c7cff'],HC=[50,50,100,100,150,150,200,200];
+// [name, type, price, group, rents]
+const S=(n,t,p,g,r)=>({n,t,p,g,r}),P=(n,g,p,...r)=>S(n,'p',p,g,r),X=(n,t,p)=>S(n,t,p),R=n=>S(n,'s',200),C=()=>X('حظ','c'),B=()=>X('صندوق','c');
+const Q=[X('انطلق','go'),P('الفرن',0,60,2,10,30,90,160,250),B(),P('الطاحونة',0,60,4,20,60,180,320,450),X('ضريبة دخل','x',200),R('محطة الشمال'),P('الياسمين',1,100,6,30,90,270,400,550),C(),P('الزيتون',1,100,6,30,90,270,400,550),P('الليمون',1,120,8,40,100,300,450,600),
+X('زيارة السجن','v'),P('النحاسين',2,140,10,50,150,450,625,750),S('الكهرباء','u',150),P('العطارين',2,140,10,50,150,450,625,750),P('الصاغة',2,160,12,60,180,500,700,900),R('محطة الشرق'),P('الميناء',3,180,14,70,200,550,750,950),B(),P('المنارة',3,180,14,70,200,550,750,950),P('الصيادين',3,200,16,80,220,600,800,1000),
+X('موقف مجاني','f'),P('القلعة',4,220,18,90,250,700,875,1050),C(),P('السور',4,220,18,90,250,700,875,1050),P('البوابة',4,240,20,100,300,750,925,1100),R('محطة الجنوب'),P('الكروم',5,260,22,110,330,800,975,1150),P('البيادر',5,260,22,110,330,800,975,1150),S('الماء','u',150),P('الينابيع',5,280,24,120,360,850,1025,1200),
+X('إلى السجن','j'),P('الجامعة',6,300,26,130,390,900,1100,1275),P('المكتبة',6,300,26,130,390,900,1100,1275),B(),P('المسرح',6,320,28,150,450,1000,1200,1400),R('محطة الغرب'),C(),P('اللؤلؤة',7,350,35,175,500,1100,1300,1500),X('ضريبة رفاهية','x',100),P('القصر',7,400,50,200,600,1400,1700,2000)];
+const CHEST=[['ارجع لانطلق وخذ 200$','to',0],['خطأ بنكي لصالحك: +200$','m',200],['أتعاب الطبيب: -50$','m',-50],['بيع أسهم: +50$','m',50],['بطاقة خروج من السجن','free'],['إلى السجن مباشرة','jail'],['صندوق العطلة: +100$','m',100],['استرداد ضريبة: +20$','m',20],['عيد ميلادك: 10$ من كل لاعب','each',10],['تأمين الحياة: +100$','m',100],['رسوم المستشفى: -100$','m',-100],['رسوم المدرسة: -50$','m',-50],['أتعاب استشارة: +25$','m',25],['إصلاح الشوارع: 40$ للبيت و115$ للفندق','fix',[40,115]],['جائزة مسابقة الجمال: +10$','m',10],['ورثت 100$','m',100]];
+const CHANCE=[['تقدّم إلى انطلق','to',0],['تقدّم إلى البوابة','to',24],['تقدّم إلى النحاسين','to',11],['تقدّم إلى القصر','to',39],['رحلة إلى محطة الشمال','to',5],['إلى أقرب محطة، والإيجار مضاعف','near','s'],['إلى أقرب محطة، والإيجار مضاعف','near','s'],['إلى أقرب مرفق، والإيجار 10 أضعاف رمية جديدة','near','u'],['أرباح من البنك: +50$','m',50],['بطاقة خروج من السجن','free'],['ارجع 3 خانات','back'],['إلى السجن مباشرة','jail'],['إصلاحات: 25$ للبيت و100$ للفندق','fix',[25,100]],['غرامة سرعة: -15$','m',-15],['صرت رئيس المجلس: ادفع 50$ لكل لاعب','each',-50],['استحقاق قرض البناء: +150$','m',150]];
+function draw1(p,sum){const deck=Q[p.at].n=='حظ'?CHANCE:CHEST,[t,k,v]=deck[Math.random()*deck.length|0];G.card=(deck==CHANCE?'❓ فرصة: ':'🎁 صندوق الجماعة: ')+t;log(p.n+': '+t);
+const adv=(n,x)=>{if(n<p.at)p.m+=200;p.at=n;land(p,sum,x)};
+if(k=='m'){v>0?p.m+=v:pay(p,-v)}else if(k=='to')adv(v);else if(k=='jail')jail(p);else if(k=='free')p.k++;else if(k=='back'){p.at-=3;land(p,sum)}
+else if(k=='near'){let n=p.at;do n=(n+1)%40;while(Q[n].t!=v);adv(n,2)}
+else if(k=='fix'){let c=0;for(const i in G.own){const o=G.own[i];if(o.o==p.id&&o.h)c+=o.h==5?v[1]:o.h*v[0]}if(c)pay(p,c)}
+else G.p.filter(o=>o!=p&&!o.out).forEach(o=>v>0?pay(o,v,p):pay(p,-v,o))}
+let ac,seen=0,shake=0;addEventListener('click',()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()},true);
+function rattle(){if(!ac)return;for(let k=0;k<9;k++){const len=ac.sampleRate*.04|0,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**4;
+const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=buf;f.type='bandpass';f.frequency.value=1500+Math.random()*2500;g.gain.value=1.6*(1-k/12);src.connect(f).connect(g).connect(ac.destination);src.start(ac.currentTime+k*.065+Math.random()*.03)}}
+const PFX='souq-alhara-x7k2-';let peer,conns=[],hc,st=null,cb;
+const snap=()=>({exists:true,data:()=>({j:st})});
+const send=(c,j)=>c.open&&c.send(j);
+const spread=()=>conns.forEach(c=>send(c,st));
+function room(c,host){peer&&peer.destroy();conns=[];hc=null;st=null;cb=null;
+return new Promise((ok,no)=>{const t=setTimeout(no,15000),done=v=>{clearTimeout(t);ok(v)};
+peer=host?new Peer(PFX+c):new Peer();
+peer.on('error',e=>{if(e.type=='unavailable-id')done({exists:true});else if(e.type=='peer-unavailable')done({exists:false});else no(e)});
+peer.on('connection',k=>{conns.push(k);k.on('open',()=>st&&send(k,st));k.on('data',j=>{st=j;spread();cb&&cb(snap())})});
+peer.on('open',()=>{if(host)return done({exists:false});hc=peer.connect(PFX+c,{reliable:true});
+hc.on('data',j=>{st=j;done(snap());cb&&cb(snap())});hc.on('close',()=>alertMsg('انقطع الاتصال بصاحب الغرفة'))})})}
+const db={doc:()=>({set:async v=>{st=v.j;hc?send(hc,st):spread();cb&&cb(snap())},onSnapshot:f=>{cb=f;f(snap());return()=>{cb=null}}})};
+let G,code,off,me,name='';
+try{me=localStorage.me;name=localStorage.nm||''}catch(e){}
+me=me||Math.random().toString(36).slice(2,10);try{localStorage.me=me}catch(e){}
+
+const RULES=`<p>الهدف: تبقى آخر واحد ما أفلس. الكل يبدأ بـ 1500$ ويأخذ 200$ عند المرور بانطلق.</p><p>عقار فاضي: اشتره أو بينعرض بالمزاد. عقار غيرك: الإيجار بينخصم تلقائياً، ويتضاعف للأرض الفاضية لمن يملك اللون كامل.</p><p>المحطات 25/50/100/200$. الكهرباء والماء: 4 أو 10 أضعاف النرد.</p><p>البناء بالتساوي بعد امتلاك اللون. 4 بيوت ثم فندق. البنك فيه 32 بيت و12 فندق. البيع بنصف السعر.</p><p>نردان متطابقان: دور إضافي، وثلاث مرات: سجن. الخروج: 50$ أو بطاقة أو تطابق، وبعد المحاولة الثالثة تدفع.</p><p>الرهن بنصف السعر وفكه بزيادة 10%. بتقدر تبادل بدورك. إذا رصيدك سالب بِع أو ارهن، أو أعلن إفلاسك.</p>`;
+function intro(){app.innerHTML=`<h1>سوق الحارة</h1>${RULES}<input id="nm" maxlength="14" placeholder="اسمك" value="${esc(name)}"><button class="go" id="ok">متابعة</button><p id="er"></p>`;
+$('ok').onclick=()=>{name=$('nm').value.trim();if(!name)return $('er').textContent='اكتب اسمك أولاً';try{localStorage.nm=name}catch(e){}lobby('new')}}
+function lobby(tab){app.innerHTML=`<h1>سوق الحارة</h1><button id="t1" class="${tab=='new'?'go':''}">إنشاء غرفة</button><button id="t2" class="${tab=='in'?'go':''}">دخول غرفة</button><div>${tab=='new'?'<p>أنشئ غرفة وأعطِ رمزها لأصحابك (حتى 8 لاعبين).</p>':'<input id="cd" inputmode="numeric" maxlength="4" placeholder="رمز الغرفة">'}<button class="go" id="do">${tab=='new'?'أنشئ الغرفة':'ادخل'}</button><p id="er"></p></div>`;
+$('t1').onclick=()=>lobby('new');$('t2').onclick=()=>lobby('in');
+$('do').onclick=async()=>{const er=t=>$('er').textContent=t;if(!window.Peer)return er('لا يوجد إنترنت. شغّله وافتح اللعبة من جديد.');er('جارٍ الاتصال...');
+try{const c=tab=='new'?String(1000+Math.random()*9000|0):$('cd').value.trim();if(!/^\d{4}$/.test(c))return er('الرمز 4 أرقام');
+const d=await room(c,tab=='new');let g;
+if(tab=='new'){if(d.exists)return er('الرمز مستخدم، اضغط مرة ثانية');g={p:[],own:{},turn:0,on:false,phase:'roll',dice:[1,1],dbl:0,log:[]}}
+else{if(!d.exists)return er('ما في غرفة بهذا الرمز');g=JSON.parse(d.data().j)}
+if(!g.p.some(p=>p.id==me)){if(g.on||g.p.length>7)return er('الغرفة ممتلئة أو اللعبة بدأت');g.p.push({id:me,n:name,m:1500,at:0,jail:0,k:0})}
+code=c;G=g;await save();off&&off();off=db.doc('rooms/'+c).onSnapshot(s=>{if(s.exists){G=JSON.parse(s.data().j);draw()}},()=>alertMsg('انقطع الاتصال'));draw()}catch(e){er('تعذر الاتصال. تأكد من الإنترنت، ويفضّل أن تكونوا على نفس الواي فاي.')}}}
+let msg='';const alertMsg=t=>{msg=t;draw()};
+async function save(){try{await db.doc('rooms/'+code).set({j:JSON.stringify(G)})}catch(e){alertMsg('ما وصلت الحركة، تأكد من الاتصال.')}}
+const cur=()=>G.p[G.turn],by=id=>G.p.find(p=>p.id==id),log=t=>{G.log.unshift(t);G.log.length=Math.min(G.log.length,5)};
+const set=g=>Q.map((q,i)=>q.g===g&&q.t=='p'?i:-1).filter(i=>i>=0),full=(id,g)=>set(g).every(i=>G.own[i]?.o==id);
+const built=h=>Object.values(G.own).reduce((a,o)=>a+(h?o.h==5:o.h<5?o.h:0),0);
+function pay(p,a,to){p.m-=a;if(to){to.m+=a;p.owe=to.id}else p.owe=null}
+function jail(p){p.at=10;p.jail=1;G.dbl=0;G.phase='end';log(p.n+' دخل السجن')}
+function land(p,sum,x){const i=p.at,q=Q[i],o=G.own[i];G.phase='end';log(p.n+' وصل '+q.n);
+if(q.p&&'psu'.includes(q.t)){if(!o)G.phase='buy';else if(o.o!=p.id&&!o.mg){const w=by(o.o),k=Object.keys(G.own).filter(j=>Q[j].t==q.t&&G.own[j].o==o.o).length;
+const r=q.t=='s'?25*2**(k-1)*(x||1):q.t=='u'?(x?(2+(Math.random()*6|0)+(Math.random()*6|0))*10:sum*(k>1?10:4)):o.h?q.r[o.h]:q.r[0]*(full(o.o,q.g)?2:1);pay(p,r,w);log('إيجار '+r+'$ إلى '+w.n)}}
+else if(q.t=='x')pay(p,q.p);else if(q.t=='j')jail(p);
+else if(q.t=='c')draw1(p,sum)}
+function roll(){const p=cur(),a=1+Math.random()*6|0,b=1+Math.random()*6|0,d=a==b;G.dice=[a,b];G.rc=(G.rc||0)+1;G.card='';let out=false;
+if(p.jail){if(d){p.jail=0;out=true}else if(p.jail<3){p.jail++;G.phase='end';return}else{pay(p,50);p.jail=0;out=true}}
+G.dbl=d&&!out?G.dbl+1:0;if(G.dbl>2)return jail(p);
+const n=p.at+a+b;if(n>=40)p.m+=200;p.at=n%40;land(p,a+b)}
+function next(){do G.turn=(G.turn+1)%G.p.length;while(cur().out);G.phase='roll';G.dbl=0;G.tr=null}
+function auction(){G.auc={i:cur().at,q:G.p.filter(p=>!p.out).map(p=>p.id),bid:0,top:null};G.phase='auc'}
+function bid(n){const A=G.auc,id=A.q.shift();if(n){A.bid+=n;A.top=id;A.q.push(id)}
+if(!A.q.length||(A.q.length==1&&A.q[0]==A.top)){if(A.top){pay(by(A.top),A.bid);G.own[A.i]={o:A.top,h:0};log('المزاد: '+by(A.top).n+' بـ '+A.bid+'$')}G.phase='end';G.auc=null}}
+function manage(i,a){const q=Q[i],o=G.own[i],p=by(me),s=q.t=='p'?set(q.g):[i],h=s.map(j=>G.own[j]?.h||0),c=HC[q.g];
+if(a=='b'&&q.t=='p'&&full(me,q.g)&&s.every(j=>!G.own[j].mg)&&o.h<5&&o.h==Math.min(...h)&&p.m>=c&&(o.h==4?built(1)<12:built(0)<32)){o.h++;p.m-=c}
+else if(a=='s'&&o.h&&o.h==Math.max(...h)&&(o.h<5||built(0)<=28)){o.h--;p.m+=c/2}
+else if(a=='m'&&!o.mg&&h.every(x=>!x)){o.mg=1;p.m+=q.p/2}
+else if(a=='u'&&o.mg&&p.m>=q.p*.55){o.mg=0;p.m-=Math.ceil(q.p*.55)}
+else return msg='غير مسموح: تأكد من رصيدك واللون الكامل والبناء بالتساوي';}
+function bankrupt(){const p=cur(),w=p.owe&&by(p.owe);if(w)w.m+=Math.min(0,p.m);
+for(const i in G.own)if(G.own[i].o==p.id){if(w){if(G.own[i].h)w.m+=G.own[i].h*HC[Q[i].g]/2;G.own[i].o=w.id;G.own[i].h=0;if(G.own[i].mg)w.m-=Q[i].p/20}else delete G.own[i]}
+if(w){w.m+=Math.max(0,p.m);w.k+=p.k}p.out=1;p.m=0;log(p.n+' أفلس');next()}
+function offer(){const g=$('tg').value,r=$('tr').value,to=g?null:0;const w=$('tw').value,c=+$('tc').value||0;
+if((g&&G.own[g].o!=me)||(r&&G.own[r].o!=w))return msg='اختر عقارات تتبع الطرفين';
+if([g,r].some(i=>i&&Q[i].t=='p'&&set(Q[i].g).some(j=>G.own[j]?.h)))return msg='بيعوا مباني اللون قبل التبادل';
+G.tr={from:me,w,g,r,c}}
+function accept(){const t=G.tr,a=by(t.from),b=by(t.w);if(t.c>a.m||-t.c>b.m)return msg='الرصيد لا يكفي';
+for(const[i,f,to]of[[t.g,a,b],[t.r,b,a]])if(i){G.own[i].o=to.id;if(G.own[i].mg)to.m-=Q[i].p/20}a.m-=t.c;b.m+=t.c;G.tr=null;log('تم تبادل')}
+const ACT={start:()=>G.on=true,roll,buy:()=>{const p=cur();if(p.m<Q[p.at].p)return msg='رصيدك لا يكفي';p.m-=Q[p.at].p;G.own[p.at]={o:p.id,h:0};G.phase='end'},auction,
+b10:()=>by(me).m>=G.auc.bid+10?bid(10):msg='رصيدك لا يكفي',b100:()=>by(me).m>=G.auc.bid+100?bid(100):msg='رصيدك لا يكفي',pass:()=>bid(0),
+end:()=>{if(cur().m<0)return msg='رصيدك سالب: بِع أو ارهن أو أعلن الإفلاس';G.dbl&&!cur().jail?G.phase='roll':next()},
+fine:()=>{const p=cur();if(p.k)p.k--;else if(p.m>=50)p.m-=50;else return msg='لا تملك 50$';p.jail=0},bust:bankrupt,offer,accept,reject:()=>G.tr=null};
+let sure=0;
+app.onclick=async e=>{const d=e.target.closest('[data-a],[data-i]');if(!d)return;const{a,i,m}=d.dataset;
+if(!a){const q=Q[i];msg=q.n+(q.p?' • '+q.p+'$':'')+(q.r?' • الإيجار: '+q.r.join('/')+' • البيت '+HC[q.g]+'$':'');return draw()}
+if(a=='bust'&&!sure){sure=1;msg='اضغط الإفلاس مرة ثانية للتأكيد';return draw()}
+sure=0;msg='';m?manage(+i,m):ACT[a]();const failed=!!msg;draw();if(!failed)await save()};
+const btn=(a,t,c='')=>`<button data-a="${a}" class="${c}">${t}</button>`;
+function draw(){if(!G)return;if((G.rc||0)!=seen){seen=G.rc||0;if(seen){rattle();shake=Date.now()+700;setTimeout(draw,720)}}const p=by(me),c=cur(),left=G.p.filter(x=>!x.out);
+if(!G.on){app.innerHTML=`<h1>رمز الغرفة: ${code}</h1>${G.p.map(x=>`<div class="row">${esc(x.n)}</div>`).join('')}${G.p[0].id==me?(G.p.length>1?btn('start','ابدأ اللعب','go'):'<p>بانتظار لاعب ثانٍ على الأقل</p>'):'<p>بانتظار صاحب الغرفة ليبدأ</p>'}<p>${msg}</p>`;return}
+const cells=Q.map((q,i)=>{const r=i<=10?11:i<20?21-i:i<=30?1:i-29,k=i<=10?11-i:i<20?1:i<=30?i-19:11,o=G.own[i];
+const who=G.p.map((x,n)=>!x.out&&x.at==i?'🔴🟢🟡🔵🟣🟠⚪🟤'.match(/./gu)[n]:'').join('');
+return `<div class="c" data-i="${i}" style="grid-area:${r}/${k};${q.t=='p'?'border-color:'+COL[q.g]:''}">${{go:'🚩',s:'🚂',u:i==12?'💡':'🚰',c:q.n=='حظ'?'❓':'🎁',j:'👮',v:'🔒',f:'🅿️',x:'💰'}[q.t]||''}<br>${q.n}<br>${o?'👤'+esc(by(o.o).n.slice(0,3))+(o.mg?'🔒':o.h==5?'🏨':o.h?'🏠'+o.h:''):''}<b>${who}</b></div>`}).join('');
+let h='';const mine=c.id==me;
+if(left.length==1)h=`<h3>🏆 الفائز: ${esc(left[0].n)}</h3>`;
+else if(G.phase=='auc'){const A=G.auc;h=`مزاد ${Q[A.i].n}: ${A.bid}$ ${A.top?esc(by(A.top).n):''}<br>${A.q[0]==me?btn('b10','+10$','go')+btn('b100','+100$')+btn('pass','انسحب'):'دور '+esc(by(A.q[0]).n)}`}
+else if(mine)h=G.phase=='roll'?btn('roll','ارمِ النرد','go')+(c.jail?btn('fine',c.k?'استخدم البطاقة':'ادفع 50$'):''):G.phase=='buy'?btn('buy','اشترِ بـ '+Q[c.at].p+'$','go')+btn('auction','للمزاد'):btn('end',G.dbl&&!c.jail?'رمية إضافية':'أنهِ الدور','go');
+if(mine&&c.m<0)h+=btn('bust','أعلن الإفلاس');
+const props=Object.keys(G.own).filter(i=>G.own[i].o==me);
+const opt=id=>'<option value="">بدون عقار</option>'+Object.keys(G.own).filter(i=>G.own[i].o==id).map(i=>`<option value="${i}">${Q[i].n}</option>`).join('');
+const t=G.tr,others=left.filter(x=>x.id!=me);
+let trade='';if(t){const d=`${esc(by(t.from).n)} يعطي ${t.g?Q[t.g].n:'—'} ويأخذ ${t.r?Q[t.r].n:'—'}، ${t.c>=0?'ويدفع':'ويقبض'} ${Math.abs(t.c)}$`;trade=`<p>عرض لـ ${esc(by(t.w).n)}: ${d}</p>`+(t.w==me?btn('accept','قبول','go'):'')+(t.w==me||t.from==me?btn('reject','إلغاء'):'')}
+else if(mine&&others.length){const w=others.some(x=>x.id==$('tw')?.value)?$('tw').value:others[0].id;trade=`<h3>تبادل</h3><select id="tw">${others.map(x=>`<option value="${x.id}" ${x.id==w?'selected':''}>${esc(x.n)}</option>`).join('')}</select><select id="tg">${opt(me)}</select><select id="tr">${opt(w)}</select><input id="tc" type="number" placeholder="تدفع (بالسالب تقبض)">${btn('offer','أرسل العرض')}`}
+app.innerHTML=`<div id="bd">${cells}<div id="mid"><div id="die" class="${Date.now()<shake?'sh':''}">${G.dice.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join(' ')}</div><b style="color:#ffd166;font-size:20px">سوق الحارة</b><br>دور ${esc(c.n)}<br>${G.card?`<div class="card">${esc(G.card)}</div>`:''}${h}<p>${msg}</p>${G.log.map(x=>`<div>${esc(x)}</div>`).join('')}</div></div>
+<h3>🏦 البنك <small>(غرفة ${code}، بيوت ${32-built(0)}، فنادق ${12-built(1)})</small></h3>${G.p.map((x,n)=>`<div class="row">${'🔴🟢🟡🔵🟣🟠⚪🟤'.match(/./gu)[n]} ${esc(x.n)}: <b>${x.out?'مفلس':x.m+'$'}</b></div>`).join('')}
+${p&&!p.out&&props.length?'<h3>عقاراتي</h3>'+props.map(i=>`<div class="row">${Q[i].n} ${[['b','ابنِ'],['s','بِع مبنى'],['m','ارهن'],['u','فك الرهن']].filter(([k])=>Q[i].t=='p'||k>'l'&&k!='s').map(([k,l])=>`<button data-a="m" data-m="${k}" data-i="${i}">${l}</button>`).join('')}</div>`).join(''):''}${trade}`;
+if($('tw'))$('tw').onchange=draw}
+intro();
+</script></body></html>
